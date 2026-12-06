@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Hábitos Diarios</title>
+  <meta name="description" content="Crea hábitos, márcalos como completados, mantén tus rachas y revisa tu avance. Funciona sin conexión.">
+  <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f3ff" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="dark light">
+  <!-- iOS / Safari -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hábitos">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    // Aplica el tema guardado antes de pintar para evitar parpadeo.
+    try { const t = localStorage.getItem("habitos-tema"); if (t) document.documentElement.dataset.theme = t; } catch {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#lista">Saltar a mis hábitos</a>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="topbar">
+        <span class="pill">PWA · HÁBITOS</span>
+        <div class="top-actions">
+          <button id="btnInstalar" class="primary install" type="button" hidden>⬇ Instalar app</button>
+          <button id="btnTema" class="icon-btn" type="button" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema">🌓</button>
+        </div>
+      </div>
+      <h1>🌱 Hábitos Diarios</h1>
+      <p class="lead" id="saludo">Registra tus hábitos, celebra tus avances y mantén tu rutina.</p>
+      <div class="badges">
+        <span class="badge" id="estadoConexion">Comprobando conexión…</span>
+        <span class="badge" id="estadoSW">Service Worker: pendiente</span>
+        <span class="badge" id="estadoInstalada" hidden>📲 Instalada</span>
+        <span class="badge off" id="estadoAlmacen" hidden>⚠️ Vista previa: los datos no se guardan al cerrar</span>
+      </div>
+      <div id="avisoIOS" class="ios-hint" hidden>
+        <strong>Instalar en iPhone / iPad:</strong> toca <span aria-label="Compartir">⎋ Compartir</span> en Safari y elige <b>«Agregar a pantalla de inicio»</b>.
+        <button class="link" type="button" id="cerrarIOS">Entendido</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- PROGRESO DE HOY -->
+    <section class="panel today" aria-labelledby="tHoy">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="anillo"/>
+        </svg>
+        <div class="ring-label"><strong id="porcentaje">0%</strong><span>hoy</span></div>
+      </div>
+      <div class="today-info">
+        <h2 id="tHoy">📈 Progreso de hoy</h2>
+        <p class="muted" id="fechaHoy"></p>
+        <div class="stats">
+          <div class="stat"><span>Para hoy</span><strong id="totalHoy">0</strong></div>
+          <div class="stat"><span>Completados</span><strong id="completados">0</strong></div>
+          <div class="stat"><span>Mejor racha activa</span><strong id="mejorRacha">0</strong></div>
+          <div class="stat"><span>Últimos 30 días</span><strong id="tasa30">0%</strong></div>
+        </div>
+        <div class="buttons"><button class="secondary" id="btnCompartir" type="button">📤 Compartir mi progreso</button></div>
+      </div>
+    </section>
+
+    <!-- LISTA -->
+    <section class="panel" aria-labelledby="tLista">
+      <div class="panel-head">
+        <h2 id="tLista">🗓️ Mis hábitos</h2>
+        <div class="tabs" role="tablist" aria-label="Filtrar hábitos">
+          <button role="tab" class="tab" data-filtro="hoy" aria-selected="true">Hoy</button>
+          <button role="tab" class="tab" data-filtro="pendientes" aria-selected="false">Pendientes</button>
+          <button role="tab" class="tab" data-filtro="todos" aria-selected="false">Todos</button>
+        </div>
+      </div>
+      <ul id="lista" class="list" tabindex="-1"></ul>
+      <div id="vacio" class="empty">
+        <p>Todavía no has creado hábitos.</p>
+        <button class="secondary" id="btnEjemplos" type="button">Cargar ejemplos</button>
+      </div>
+    </section>
+
+    <!-- CREAR -->
+    <section class="panel" aria-labelledby="tCrear" id="crear">
+      <h2 id="tCrear">🌿 Crear un hábito</h2>
+      <p class="muted">Elige un nombre, un emoji y los días en que quieres practicarlo.</p>
+      <form id="formHabito" autocomplete="off">
+        <div class="form-row">
+          <div class="emoji-field">
+            <label for="emoji">Icono</label>
+            <select id="emoji" aria-label="Icono del hábito"></select>
+          </div>
+          <div class="grow">
+            <label for="nombreHabito">Nombre del hábito</label>
+            <input id="nombreHabito" maxlength="65" required placeholder="Ej. Leer 15 minutos">
+          </div>
+          <div class="meta-field">
+            <label for="meta">Veces al día</label>
+            <input id="meta" type="number" min="1" max="99" value="1" inputmode="numeric">
+          </div>
+        </div>
+        <p class="hint">Usa «Veces al día» para metas con contador, por ejemplo 8 vasos de agua.</p>
+        <fieldset class="days">
+          <legend>Días</legend>
+          <div class="presets">
+            <button type="button" class="chip" data-preset="todos">Diario</button>
+            <button type="button" class="chip" data-preset="semana">Entre semana</button>
+            <button type="button" class="chip" data-preset="finde">Fines de semana</button>
+          </div>
+          <div class="day-picker" id="dias"></div>
+        </fieldset>
+        <div class="buttons">
+          <button class="primary" type="submit" id="btnAgregar">Agregar hábito</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- HISTORIAL -->
+    <section class="panel" aria-labelledby="tHist">
+      <h2 id="tHist">🔥 Historial</h2>
+      <p class="muted">Porcentaje de hábitos completados cada día de las últimas 15 semanas.</p>
+      <div class="heat-scroll"><div id="heatmap" class="heatmap" role="img" aria-label="Mapa de calor del historial"></div></div>
+      <div class="legend"><span>Menos</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>Más</span></div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="panel" aria-labelledby="tAjustes">
+      <h2 id="tAjustes">⚙️ Ajustes y datos</h2>
+      <div class="settings">
+        <div class="setting">
+          <div>
+            <strong>Recordatorio diario</strong>
+            <span class="muted">Aviso si tienes hábitos pendientes a esa hora. Funciona mientras la app esté abierta o en segundo plano.</span>
+          </div>
+          <div class="inline">
+            <input type="time" id="horaRecordatorio" aria-label="Hora del recordatorio">
+            <button class="secondary" id="btnRecordatorio" type="button">Activar</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div>
+            <strong>Copia de seguridad</strong>
+            <span class="muted">Tus datos viven solo en este navegador. Exporta un archivo para pasarlos a otro dispositivo.</span>
+          </div>
+          <div class="inline">
+            <button class="secondary" id="btnExportar" type="button">Exportar</button>
+            <label class="secondary filebtn">Importar<input type="file" id="archivoImportar" accept="application/json,.json" hidden></label>
+          </div>
+        </div>
+        <div class="setting">
+          <div>
+            <strong>Borrar todo</strong>
+            <span class="muted">Elimina todos los hábitos y su historial de este dispositivo.</span>
+          </div>
+          <button class="danger" id="btnBorrar" type="button">Borrar todos</button>
+        </div>
+      </div>
+      <details class="pwa-info">
+        <summary>🧪 Estado técnico de la PWA</summary>
+        <ul id="infoPWA" class="checks"></ul>
+        <p class="note">Abre las herramientas del navegador (F12) → Application para revisar Manifest, Service Worker y Cache Storage. Para probar sin conexión: DevTools → Network → Offline y recarga.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>Hábitos Diarios · Práctica de Aplicaciones Web Progresivas</footer>
+
+  <!-- Editar hábito -->
+  <dialog id="dlgEditar" aria-labelledby="tEditar">
+    <form id="formEditar">
+      <h3 id="tEditar">Editar hábito</h3>
+      <div class="form-row">
+        <div class="emoji-field"><label for="editEmoji">Icono</label><select id="editEmoji"></select></div>
+        <div class="grow"><label for="editNombre">Nombre</label><input id="editNombre" maxlength="65" required></div>
+        <div class="meta-field"><label for="editMeta">Veces/día</label><input id="editMeta" type="number" min="1" max="99" inputmode="numeric"></div>
+      </div>
+      <fieldset class="days"><legend>Días</legend><div class="day-picker" id="editDias"></div></fieldset>
+      <div class="buttons end">
+        <button class="secondary" type="button" id="btnCancelarEdit">Cancelar</button>
+        <button class="primary" type="submit" id="btnGuardarEdit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ficha del hábito -->
+  <dialog id="dlgDetalle" aria-labelledby="detNombre">
+    <div class="det-head">
+      <span id="detEmoji" class="det-emoji" aria-hidden="true"></span>
+      <div class="grow"><h3 id="detNombre"></h3><p class="muted" id="detDias"></p></div>
+      <button class="icon-btn" id="detCerrar" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="counter" id="detContador" hidden>
+      <button class="icon-btn" id="detMenos" type="button" aria-label="Restar uno">−</button>
+      <div><strong id="detCuenta">0/0</strong><span class="muted">hoy</span></div>
+      <button class="icon-btn" id="detMas" type="button" aria-label="Sumar uno">+</button>
+    </div>
+    <div class="det-stats">
+      <div class="stat"><span>Racha actual</span><strong id="detRacha">0</strong></div>
+      <div class="stat"><span>Mejor racha</span><strong id="detMejor">0</strong></div>
+      <div class="stat"><span>Veces cumplido</span><strong id="detTotal">0</strong></div>
+      <div class="stat"><span>Cumplimiento</span><strong id="detTasa">0%</strong></div>
+    </div>
+    <div class="cal-head">
+      <button class="icon-btn" id="calPrev" type="button" aria-label="Mes anterior">‹</button>
+      <strong id="calTitulo"></strong>
+      <button class="icon-btn" id="calNext" type="button" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="cal-grid" id="calendario"></div>
+    <p class="hint">Toca un día para marcarlo o desmarcarlo.</p>
+    <div class="buttons det-actions">
+      <button class="secondary" id="detEditar" type="button">✏️ Editar</button>
+      <button class="secondary" id="detPausar" type="button">⏸️ Pausar</button>
+      <button class="secondary" id="detSubir" type="button" aria-label="Mover arriba">↑</button>
+      <button class="secondary" id="detBajar" type="button" aria-label="Mover abajo">↓</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastAction" class="link" type="button" hidden></button></div>
+  <div id="confeti" class="confeti" aria-hidden="true"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
